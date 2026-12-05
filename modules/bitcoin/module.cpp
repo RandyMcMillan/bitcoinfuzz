@@ -4,6 +4,7 @@
 #include <set>
 #include <span>
 #include <string>
+#include <utility>
 
 #include "util/translation.h"
 const TranslateFn G_TRANSLATION_FUN{nullptr};
@@ -38,6 +39,7 @@ const TranslateFn G_TRANSLATION_FUN{nullptr};
 #include "validation.h"
 
 #include <bitcoinfuzz/result.h>
+#include <bitcoinfuzz/spec_lock_wire.h>
 
 namespace {
 class FuzzedSignatureChecker : public BaseSignatureChecker {
@@ -72,6 +74,17 @@ public:
 namespace bitcoinfuzz {
 namespace module {
 Bitcoin::Bitcoin(void) : BaseModule("Bitcoin") {}
+
+std::optional<std::string>
+Bitcoin::spec_lock(std::span<const uint8_t> buffer) const {
+  const auto height = ::spec_lock::wire::subsidy_height(buffer);
+  // GetBlockSubsidy accepts a signed int block height.
+  if (!height || !std::in_range<int>(*height))
+    return Skip();
+  static const auto mainnet = CChainParams::Main();
+  return Ok(std::to_string(
+      GetBlockSubsidy(static_cast<int>(*height), mainnet->GetConsensus())));
+}
 
 using Fragment = miniscript::Fragment;
 using Node = miniscript::Node<CPubKey>;

@@ -11,6 +11,8 @@ class Bitcoin : public BaseModule {
 public:
   Bitcoin(void);
   std::optional<std::string>
+  spec_lock(std::span<const uint8_t> buffer) const override;
+  std::optional<std::string>
   script_parse(std::span<const uint8_t> buffer) const override;
   std::optional<std::string>
   deserialize_block(std::span<const uint8_t> buffer) const override;

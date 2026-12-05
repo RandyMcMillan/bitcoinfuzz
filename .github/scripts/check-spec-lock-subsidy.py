@@ -7,6 +7,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+MODULE_NAMES = ("Bitcoin", "Btcd", "Gocoin")
+
 
 def subsidy(height):
     return struct.pack("<BQ", 3, height)
@@ -14,19 +16,19 @@ def subsidy(height):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("modules", nargs="+", choices=["Btcd", "Gocoin"])
+    parser.add_argument("modules", nargs="+", choices=MODULE_NAMES)
     modules = set(parser.parse_args().modules)
 
-    def both(sats):
-        return {"Btcd": sats, "Gocoin": sats}
+    def shared(sats):
+        return dict.fromkeys(MODULE_NAMES, sats)
 
     cases = [
-        (subsidy(0), both("5000000000")),
-        (subsidy(209999), both("5000000000")),
-        (subsidy(210000), both("2500000000")),
-        (subsidy(33 * 210000 - 1), both("1")),
-        (subsidy(33 * 210000), both("0")),
-        (subsidy(2**31 - 1), both("0")),
+        (subsidy(0), shared("5000000000")),
+        (subsidy(209999), shared("5000000000")),
+        (subsidy(210000), shared("2500000000")),
+        (subsidy(33 * 210000 - 1), shared("1")),
+        (subsidy(33 * 210000), shared("0")),
+        (subsidy(2**31 - 1), shared("0")),
         (subsidy(2**31), {"Gocoin": "0"}),
         (subsidy(2**32 - 1), {"Gocoin": "0"}),
         (subsidy(2**32), {}),
@@ -46,13 +48,14 @@ def main():
             if run.returncode:
                 raise SystemExit(run.stdout + run.stderr)
             lines = run.stdout.splitlines()
-            replies = [
+            # libFuzzer may replay a fixed input for leak detection.
+            replies = {
                 (name.removeprefix("Module: "), result)
                 for name, result in zip(lines, lines[1:])
                 if name.startswith("Module: ")
-            ]
-            want = [(name, f"Result: {sats}") for name, sats in expected.items()]
-            if sorted(replies) != sorted(want):
+            }
+            want = {(name, f"Result: {sats}") for name, sats in expected.items()}
+            if replies != want:
                 raise SystemExit(f"input={data.hex()} expected={expected}\n{run.stdout}")
             print(f"{data.hex()} -> {expected}")
     print("=== SpecLock subsidy replay passed ===")

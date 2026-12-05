@@ -36,6 +36,10 @@ The fuzzer has a lot of dependencies from the number of projects (and their runt
 
 See [RUNNING.md](./RUNNING.md) to understand better the options and their configurations.
 
+The `spec_lock` and `spec_lock_gocoin` Compose services compare Bitcoin
+Core's mainnet block subsidy with btcd and Gocoin respectively, using the
+C++ port of the Lean model as a reference.
+
 If you ended up luckily finding more bugs report them responsibly (see the respective SECURITY.md file on the project repo). You can merge your fuzzing corpus with our [public corpora](https://github.com/bitcoinfuzz/corpora).
 
 

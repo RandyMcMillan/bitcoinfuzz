@@ -344,7 +344,7 @@ module.a: $(SECP256K1_LIB) $(UNIVALUE_LIB) $(LEVELDB_LIB) secp256k1_symbols.map 
 	@echo ""
 	@echo "✓ module.a built successfully with prefix: $(SYMBOL_PREFIX)"
 
-module.o: module.cpp module.h
+module.o: module.cpp module.h ../../include/bitcoinfuzz/spec_lock_wire.h
 	$(CXX) $(CXXFLAGS) -I . -fPIC -c module.cpp -o module.o
 
 cleanse.o: $(BITCOIN_SRC)/support/cleanse.cpp
