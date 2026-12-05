@@ -71,6 +71,11 @@ func bfFailWith(reason string) C.bf_result {
 	}
 }
 
+//export BTCDBlockSubsidy
+func BTCDBlockSubsidy(height C.int32_t) C.int64_t {
+	return C.int64_t(blockchain.CalcBlockSubsidy(int32(height), &chaincfg.MainNetParams))
+}
+
 //export BTCDVerifyScript
 func BTCDVerifyScript(scriptSig C.ByteArray, scriptPubKey C.ByteArray) C.int {
 	script_sig := C.GoBytes(unsafe.Pointer(scriptSig.data), C.int(scriptSig.length))

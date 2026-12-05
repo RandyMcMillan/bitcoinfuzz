@@ -180,8 +180,8 @@ public:
   kernel_block_check(std::span<const uint8_t> buffer) const;
   // SpecLock consensus-invariant target (see
   // custommutator/invariants/spec_lock.h, a port of the theorems proved in
-  // blvm-spec/lean/SpecLock). The fuzz buffer is the wire format documented
-  // there; a module returns the verdict its own consensus code computes,
+  // blvm-spec/lean/SpecLock). The fuzz buffer follows spec_lock_wire.h;
+  // a module returns the verdict its own consensus code computes,
   // encoded as the reference oracle encodes it
   // ("valid"/"invalid", "height"/"timestamp", or a decimal value).
   virtual std::optional<std::string>

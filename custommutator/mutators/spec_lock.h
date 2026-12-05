@@ -19,6 +19,7 @@
 #include <random>
 
 #include "../invariants/spec_lock.h"
+#include <bitcoinfuzz/spec_lock_wire.h>
 
 static constexpr size_t SPEC_LOCK_MAX_OUTPUTS = 8;
 static constexpr size_t SPEC_LOCK_MAX_PAYLOAD = 3 + 8 * SPEC_LOCK_MAX_OUTPUTS;

@@ -206,7 +206,7 @@ bitcoinfuzz: main.cpp driver.h driver.o $(BITCOINFUZZ_OBJS) $(JVM_HELPERS) $(PYT
 	$(CXX) $(CXXFLAGS) -c main.cpp -o main.o
 	$(CXX) $(CXXFLAGS) $(LDFLAGS) -fsanitize=address,fuzzer main.o driver.o $(BITCOINFUZZ_OBJS) $(JVM_HELPERS) $(PYTHON_HELPERS) $(MODULES) $(NBITCOIN_LIB) $(NLIGHTNING_LIB) $(NBITCOIN_SECP256K1_LIB) -o bitcoinfuzz $(PYTHON_LDFLAGS) $(SODIUM_LDLIBS) $(LIBBITCOIN_LDLIBS)
 
-driver.o: driver.cpp driver.h
+driver.o: driver.cpp driver.h include/bitcoinfuzz/spec_lock_wire.h custommutator/invariants/spec_lock.h
 	$(CXX) $(CXXFLAGS) -c driver.cpp -o driver.o
 
 include/bitcoinfuzz/%.o: include/bitcoinfuzz/%.cpp include/bitcoinfuzz/%.h

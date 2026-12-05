@@ -347,6 +347,13 @@ jobs:
             target: "coinbase_bip34"
             cxxflags: "-DBITCOIN_CORE -DLIBBITCOIN_SYSTEM"
             asan_options: "detect_leaks=0:detect_container_overflow=0"
+          - corpus: "spec_lock"
+            target: "spec_lock"
+            cxxflags: "-DBTCD -DCUSTOM_MUTATOR_SPEC_LOCK"
+            # Keep the replay active even before a public corpus exists.
+            pre_build: |
+              mkdir -p corpora/spec_lock
+              printf '\x03\x50\x34\x03\x00\x00\x00\x00\x00' > corpora/spec_lock/subsidy-210000
           - corpus: "addrv2"
             target: "addrv2"
             cxxflags: "-DBITCOIN_CORE -DRUST_BITCOIN -DBTCD"
@@ -402,3 +409,7 @@ jobs:
           "${{ matrix.test.asan_options }}" \
           "$CXX" \
           "-max_len=32768"
+
+      - name: Verify SpecLock subsidy responses
+        if: matrix.test.target == 'spec_lock'
+        run: python3 .github/scripts/check-spec-lock-subsidy.py

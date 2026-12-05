@@ -10,6 +10,8 @@ namespace module {
 class Btcd : public BaseModule {
 public:
   Btcd(void);
+  std::optional<std::string>
+  spec_lock(std::span<const uint8_t> buffer) const override;
   std::optional<bool>
   verify_script(const std::vector<uint8_t> &script_sig,
                 const std::vector<uint8_t> &script_pubkey) const override;

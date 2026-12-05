@@ -1,11 +1,23 @@
 #include <span>
+#include <utility>
 
 #include "btcd_wrapper/libbtcd_wrapper.h"
 #include "module.h"
+#include <bitcoinfuzz/spec_lock_wire.h>
 
 namespace bitcoinfuzz {
 namespace module {
 Btcd::Btcd(void) : BaseModule("Btcd") {}
+
+std::optional<std::string>
+Btcd::spec_lock(std::span<const uint8_t> buffer) const {
+  const auto height = ::spec_lock::wire::subsidy_height(buffer);
+  // CalcBlockSubsidy takes an int32 mainnet height; never truncate wire
+  // heights.
+  if (!height || !std::in_range<int32_t>(*height))
+    return Skip();
+  return Ok(std::to_string(BTCDBlockSubsidy(static_cast<int32_t>(*height))));
+}
 
 std::optional<bool>
 Btcd::verify_script(const std::vector<uint8_t> &script_sig,

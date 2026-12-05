@@ -12,7 +12,7 @@ btcd_wrapper/libbtcd_wrapper.a: btcd_wrapper/wrapper.go
 	cd btcd_wrapper && go build -o libbtcd_wrapper.a -buildmode=c-archive -tags=libfuzzer -gcflags=all=-d=libfuzzer wrapper.go
 	bash ../../scripts/rename_cgo_symbols.sh btcd_wrapper/libbtcd_wrapper.a $(SYMBOL_PREFIX)
 
-module.o: module.cpp module.h
+module.o: module.cpp module.h ../../include/bitcoinfuzz/spec_lock_wire.h btcd_wrapper/libbtcd_wrapper.a
 	$(CXX) $(CXXFLAGS) -fPIC -c module.cpp -o module.o
 
 format:

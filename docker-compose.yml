@@ -55,6 +55,20 @@ services:
     volumes:
       - ./docker:/app/data
 
+  spec_lock:
+    build:
+      context: .
+      tags:
+        - bitcoinfuzz:spec_lock
+      args:
+        CXXFLAGS: "-DBTCD -DCUSTOM_MUTATOR_SPEC_LOCK"
+        FUZZ: spec_lock
+    env_file: .env
+    environment:
+      MODULES: ${MODULES:-}
+    volumes:
+      - ./docker:/app/data
+
   verify_script:
     build:
       context: .

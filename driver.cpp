@@ -12,6 +12,7 @@
 #include "driver.h"
 #include <bitcoinfuzz/basemodule.h>
 #include <bitcoinfuzz/module_registry.h>
+#include <bitcoinfuzz/spec_lock_wire.h>
 #include <bitcoinfuzz/util.h>
 
 // Reference oracle: C++ port of the SpecLock Lean theorems. Driver-side only —

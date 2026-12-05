@@ -95,6 +95,7 @@ typedef struct { void *data; GoInt len; GoInt cap; } GoSlice;
 extern "C" {
 #endif
 
+extern int64_t BTCDBlockSubsidy(int32_t height);
 extern int BTCDVerifyScript(ByteArray scriptSig, ByteArray scriptPubKey);
 extern bf_result BTCDParseP2PMessage(ByteArray messageData);
 extern bf_result BTCDAddrv2(ByteArray addrv2Data);

@@ -99,9 +99,9 @@ test_onion: $(SECP256K1_LIB) $(CRYPTO_OBJS) tests/test_onion_main.cpp libcln.a
 
 # Tests for the SpecLock consensus-invariant mutator. Header-only, no external
 # dependencies: only the invariant header and an LLVMFuzzerMutate stub.
-test_spec_lock: tests/test_spec_lock_main.cpp mutators/spec_lock.h invariants/spec_lock.h
+test_spec_lock: tests/test_spec_lock_main.cpp mutators/spec_lock.h invariants/spec_lock.h ../include/bitcoinfuzz/spec_lock_wire.h
 	$(CXX) -Wall -Wextra -std=c++20 -fsanitize=address,undefined \
-		-I . -I ../../include -I ./utils -I ../ \
+		-I . -I ../include -I ./utils -I ../ \
 		-o test_spec_lock \
 		tests/test_spec_lock_main.cpp
 
