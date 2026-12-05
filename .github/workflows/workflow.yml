@@ -350,10 +350,11 @@ jobs:
           - corpus: "spec_lock"
             target: "spec_lock"
             cxxflags: "-DBTCD -DCUSTOM_MUTATOR_SPEC_LOCK"
-            # Keep the replay active even before a public corpus exists.
-            pre_build: |
-              mkdir -p corpora/spec_lock
-              printf '\x03\x50\x34\x03\x00\x00\x00\x00\x00' > corpora/spec_lock/subsidy-210000
+            subsidy_modules: "Btcd"
+          - corpus: "spec_lock"
+            target: "spec_lock"
+            cxxflags: "-DGOCOIN -DCUSTOM_MUTATOR_SPEC_LOCK"
+            subsidy_modules: "Gocoin"
           - corpus: "addrv2"
             target: "addrv2"
             cxxflags: "-DBITCOIN_CORE -DRUST_BITCOIN -DBTCD"
@@ -398,6 +399,12 @@ jobs:
             fi
           done
 
+      - name: Seed the SpecLock replay
+        if: matrix.test.target == 'spec_lock'
+        run: |
+          mkdir -p corpora/spec_lock
+          printf '\x03\x50\x34\x03\x00\x00\x00\x00\x00' > corpora/spec_lock/subsidy-210000
+
       - name: Test - ${{ matrix.test.target }}
         timeout-minutes: 5
         run: |
@@ -412,4 +419,4 @@ jobs:
 
       - name: Verify SpecLock subsidy responses
         if: matrix.test.target == 'spec_lock'
-        run: python3 .github/scripts/check-spec-lock-subsidy.py
+        run: python3 .github/scripts/check-spec-lock-subsidy.py ${{ matrix.test.subsidy_modules }}

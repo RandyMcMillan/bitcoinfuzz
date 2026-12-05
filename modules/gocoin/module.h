@@ -14,6 +14,8 @@ class Gocoin : public BaseModule {
 public:
   Gocoin(void);
 
+  std::optional<std::string>
+  spec_lock(std::span<const uint8_t> buffer) const override;
   std::optional<bool>
   verify_script(const std::vector<uint8_t> &script_sig,
                 const std::vector<uint8_t> &script_pubkey) const override;

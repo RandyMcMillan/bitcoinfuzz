@@ -15,5 +15,6 @@ export CXXFLAGS="$CXXFLAGS -DGOCOIN"
 
 ## Notes
 
-gocoin cannot be used together with btcd in the same build due to cgo symbol
-conflicts. Both embed the Go runtime.
+For `spec_lock` subsidy inputs, this module calls `btc.GetBlockReward` for
+heights through `UINT32_MAX`. The `spec_lock_gocoin` Compose service runs it
+separately from btcd to avoid initializing two embedded Go runtimes together.

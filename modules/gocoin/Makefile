@@ -12,7 +12,7 @@ gocoin_wrapper/libgocoin_wrapper.a: gocoin_wrapper/wrapper.go
 	cd gocoin_wrapper && go build -o libgocoin_wrapper.a -buildmode=c-archive -tags=libfuzzer -gcflags=all=-d=libfuzzer wrapper.go
 	bash ../../scripts/rename_cgo_symbols.sh gocoin_wrapper/libgocoin_wrapper.a $(SYMBOL_PREFIX)
 
-module.o: module.cpp gocoin_wrapper/libgocoin_wrapper.a
+module.o: module.cpp module.h ../../include/bitcoinfuzz/spec_lock_wire.h gocoin_wrapper/libgocoin_wrapper.a
 	$(CXX) $(CXXFLAGS) -fPIC -c module.cpp -o module.o
 
 format:

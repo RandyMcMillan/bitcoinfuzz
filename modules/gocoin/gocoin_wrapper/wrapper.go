@@ -36,6 +36,11 @@ func bfSkip() C.bf_result {
 	return C.bf_result{status: C.BF_SKIP}
 }
 
+//export GocoinBlockSubsidy
+func GocoinBlockSubsidy(height C.uint32_t) C.uint64_t {
+	return C.uint64_t(btc.GetBlockReward(uint32(height)))
+}
+
 //export GocoinVerifyTxScript
 func GocoinVerifyTxScript(scriptSig C.ByteArray, scriptPubKey C.ByteArray) C.int {
 	script.DBG_ERR = false

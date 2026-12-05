@@ -1,11 +1,22 @@
 #include <span>
+#include <utility>
 
 #include "gocoin_wrapper/libgocoin_wrapper.h"
 #include "module.h"
+#include <bitcoinfuzz/spec_lock_wire.h>
 
 namespace bitcoinfuzz {
 namespace module {
 Gocoin::Gocoin(void) : BaseModule("Gocoin") {}
+
+std::optional<std::string>
+Gocoin::spec_lock(std::span<const uint8_t> buffer) const {
+  const auto height = ::spec_lock::wire::subsidy_height(buffer);
+  // GetBlockReward accepts uint32 heights, not the full wire range.
+  if (!height || !std::in_range<uint32_t>(*height))
+    return Skip();
+  return Ok(std::to_string(GocoinBlockSubsidy(static_cast<uint32_t>(*height))));
+}
 
 std::optional<bool>
 Gocoin::verify_script(const std::vector<uint8_t> &script_sig,

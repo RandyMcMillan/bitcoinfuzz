@@ -95,6 +95,7 @@ typedef struct { void *data; GoInt len; GoInt cap; } GoSlice;
 extern "C" {
 #endif
 
+extern uint64_t GocoinBlockSubsidy(uint32_t height);
 extern int GocoinVerifyTxScript(ByteArray scriptSig, ByteArray scriptPubKey);
 extern int GocoinEvalScript(ByteArray scriptData, uint32_t flags, size_t version);
 extern bf_result GocoinMerkleRootCompute(ByteArray data);
