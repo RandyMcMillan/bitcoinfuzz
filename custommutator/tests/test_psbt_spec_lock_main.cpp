@@ -1,12 +1,6 @@
-// Tests that the SpecLock boundary tables actually reach PSBT field values:
-// PSBT_IN_WITNESS_UTXO amounts are seeded from OUTPUT_VALUES (CheckTransaction
-// Mmax arm) and PSBT_*_LOCKTIME fields from LOCKTIMES (LocktimeType threshold).
-//
-// Runs the PSBTv0 custom mutator over its seed space, feeds each output back
-// as the next input (like a real fuzz run), and requires that every boundary
-// value appears in the corresponding parsed field at least once.
+// Check sighash generation in each version's input-key pool, then feed mutator
+// outputs back as inputs and look for the amount and locktime boundaries.
 
-#define CUSTOM_MUTATOR_PSBT_V0
 #include "../mutators/psbt.h"
 
 #include <cstdint>
@@ -53,7 +47,28 @@ static uint32_t le32(const std::vector<uint8_t> &v) {
   return x;
 }
 
+static void test_sighash_types() {
+  std::set<uint32_t> seen;
+  srand(174);
+  for (const KnownKey &k : INPUT_KEYS) {
+    if (k.type != 0x03)
+      continue;
+    for (int i = 0; i < 4096; ++i) {
+      Record rec = make_known_record(k);
+      if (rec.key == std::vector<uint8_t>{0x03} && rec.value.size() == 4)
+        seen.insert(le32(rec.value));
+    }
+  }
+  for (uint32_t flags = 0; flags <= 0xe0; flags += 0x20) {
+    for (uint32_t base : {0, 1, 2, 3, 4, 31})
+      CHECK(seen.contains(flags | base), "sighash base reachable with flags");
+  }
+  CHECK(seen.upper_bound(UINT8_MAX) != seen.end(),
+        "PSBT sighash field retains arbitrary upper bytes");
+}
+
 int main() {
+  test_sighash_types();
   constexpr size_t MAX_SIZE = 4096;
   std::vector<uint8_t> buf(MAX_SIZE);
   size_t cur = 0;
@@ -83,8 +98,14 @@ int main() {
           // PSBT_GLOBAL_FALLBACK_LOCKTIME
           locktimes_seen.insert(le32(rec.value));
         }
+#ifdef CUSTOM_MUTATOR_PSBT_V0
         if (mi > 0 && rec.key[0] == 0x01 && rec.value.size() >= 8) {
-          // PSBT_IN_WITNESS_UTXO: <8-byte amount><compactsize script>...
+#else
+        if (mi > 0 && (rec.key[0] == 0x11 || rec.key[0] == 0x12) &&
+            rec.value.size() == 4)
+          locktimes_seen.insert(le32(rec.value));
+        if (mi > 0 && rec.key[0] == 0x03 && rec.value.size() == 8) {
+#endif
           amounts_seen.insert(le64(rec.value));
         }
       }
@@ -93,7 +114,7 @@ int main() {
 
   CHECK(all_wellformed, "every mutator output is a well-formed PSBT");
 
-  // Each SpecLock boundary amount must have reached a WITNESS_UTXO field.
+  // Each boundary amount must reach a v0 witness UTXO or v2 output amount.
   for (uint64_t v : spec_lock::boundaries::OUTPUT_VALUES) {
     char msg[64];
     std::snprintf(msg, sizeof(msg), "amount boundary %llu reached a field",

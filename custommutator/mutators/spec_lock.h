@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
 #include <span>
 
 #include "../invariants/spec_lock.h"
@@ -62,15 +63,21 @@ extern "C" size_t LLVMFuzzerCustomMutator(uint8_t *fuzz_data, size_t size,
     break;
   }
   case W::SUBSIDY:
-    W::put_u8(p, W::SUBSIDY);
-    W::put_u64(p,
-               B::HEIGHTS[seed % (sizeof(B::HEIGHTS) / sizeof(B::HEIGHTS[0]))]);
+  case W::SUPPLY: {
+    // Use the quotient: the tag has already consumed seed % 5.
+    const unsigned choice = seed / 5;
+    const unsigned index = choice / 2;
+    W::put_u8(p, tag);
+    if (choice % 2 == 0) {
+      W::put_u64(p, B::HEIGHTS[index % std::size(B::HEIGHTS)]);
+    } else {
+      // Supply.lean: subsidy_in_epoch covers k * H + i for k < 64, i < H.
+      constexpr uint64_t OFFSETS[] = {0, spec_lock::H / 2, spec_lock::H - 1};
+      W::put_u64(p, (index % 64) * spec_lock::H +
+                        OFFSETS[(index / 64) % std::size(OFFSETS)]);
+    }
     break;
-  case W::SUPPLY:
-    W::put_u8(p, W::SUPPLY);
-    W::put_u64(p,
-               B::HEIGHTS[seed % (sizeof(B::HEIGHTS) / sizeof(B::HEIGHTS[0]))]);
-    break;
+  }
   case W::CLAMP: {
     W::put_u8(p, W::CLAMP);
     auto pair = B::CLAMP_PAIRS[seed % (sizeof(B::CLAMP_PAIRS) /

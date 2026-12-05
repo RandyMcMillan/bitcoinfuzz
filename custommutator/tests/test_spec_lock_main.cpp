@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <set>
 #include <span>
 
 #include "../invariants/spec_lock.h"
@@ -242,6 +243,35 @@ static void test_mutator_coverage() {
   CHECK(cov.clamp_arm, "clamp arm triggered");
 }
 
+static void test_epoch_heights() {
+  uint8_t buf[256];
+  std::set<uint64_t> subsidies, supplies;
+  for (unsigned seed = 0; seed < 4096; ++seed) {
+    size_t n = LLVMFuzzerCustomMutator(buf, 0, sizeof(buf), seed);
+    size_t off = 0;
+    uint8_t tag;
+    uint64_t h;
+    std::span<const uint8_t> bytes(buf, n);
+    if (W::get_u8(bytes, off, tag) && (tag == W::SUBSIDY || tag == W::SUPPLY) &&
+        W::get_u64(bytes, off, h))
+      (tag == W::SUBSIDY ? subsidies : supplies).insert(h);
+  }
+  for (uint64_t h : B::HEIGHTS)
+    CHECK(subsidies.contains(h) && supplies.contains(h),
+          "original height boundary reachable for both tags");
+  for (uint64_t k = 0; k < 64; ++k) {
+    for (uint64_t i : {uint64_t{0}, H / 2, H - 1}) {
+      uint64_t h = k * H + i;
+      CHECK(subsidies.contains(h) && supplies.contains(h),
+            "first, middle and last block reachable for both tags");
+      CHECK(getBlockSubsidy(h) == (INITIAL_SUBSIDY >> k), "subsidy_in_epoch");
+      uint64_t prior = h == 0 ? 0 : totalSupply(h - 1);
+      CHECK(totalSupply(h) == prior + getBlockSubsidy(h),
+            "supply includes this block's subsidy");
+    }
+  }
+}
+
 int main() {
   test_check_transaction();
   test_locktime();
@@ -249,6 +279,7 @@ int main() {
   test_supply();
   test_clamp();
   test_mutator_coverage();
+  test_epoch_heights();
   if (failures == 0) {
     std::printf("test_spec_lock: all checks passed\n");
     return 0;

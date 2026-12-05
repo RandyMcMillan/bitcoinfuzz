@@ -166,6 +166,12 @@ To build outside of Docker (useful for local debugging), execute `auto_build.py`
 CXXFLAGS="-DBITCOIN_CORE -DRUST_BITCOIN" ./scripts/auto_build.py
 ```
 
+The custom mutators use two properties from the Orange Paper's Lean model
+as input generators, not as parser acceptance rules:
+
+- `spec_lock` uses [`subsidy_in_epoch`](https://github.com/RandyMcMillan/orange-paper-proofs/blob/e97e9f4f5be0f6145d5638556ecb43f69b556329/lean/SpecLock/Supply.lean) to sample the first, middle and last height of each epoch from 0 through 63 for subsidy and supply, alongside the existing boundary heights. No module currently implements `spec_lock`, so these cases exercise the C++ reference, not a differential comparison.
+- `psbt_v0_parse` and `psbt_v2_parse` use [`sighashBase_low_bits`](https://github.com/RandyMcMillan/orange-paper-proofs/blob/e97e9f4f5be0f6145d5638556ecb43f69b556329/lean/SpecLock/Sighash.lean) to generate `PSBT_IN_SIGHASH_TYPE` values with the same low five bits and different flags. They also generate unrestricted four-byte values.
+
 ### Option 5 - AFL++ in Docker
 
 The repository also ships an AFL++ image that builds the same target/module set

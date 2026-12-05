@@ -1,3 +1,6 @@
 test_onion
 test_bolt12_invoice
 test_shachain
+test_spec_lock
+test_psbt_spec_lock
+test_psbt_v2_spec_lock

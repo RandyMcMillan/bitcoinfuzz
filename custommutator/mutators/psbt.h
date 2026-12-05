@@ -298,10 +298,11 @@ enum class KeyData {
 };
 
 enum class ValueKind {
-  RANDOM,   // `value_len` random bytes
-  TXOUT,    // <8-byte amount><compactsize script len><script>
-  AMOUNT8,  // 8-byte LE amount from the SpecLock OUTPUT_VALUES boundary table
-  LOCKTIME4 // 4-byte LE locktime from the SpecLock LOCKTIMES boundary table
+  RANDOM,    // `value_len` random bytes
+  TXOUT,     // <8-byte amount><compactsize script len><script>
+  AMOUNT8,   // 8-byte LE amount from the SpecLock OUTPUT_VALUES boundary table
+  LOCKTIME4, // 4-byte LE locktime from the SpecLock LOCKTIMES boundary table
+  SIGHASH4   // 4-byte LE sighash type, biased towards low-five-bit boundaries
 };
 
 struct KnownKey {
@@ -329,14 +330,14 @@ constexpr KnownKey GLOBAL_KEYS[] = {
 };
 
 constexpr KnownKey INPUT_KEYS[] = {
-    {0x01, 0, KeyData::NONE, ValueKind::TXOUT}, // PSBT_IN_WITNESS_UTXO
-    {0x02, 72, KeyData::PUBKEY},                // PSBT_IN_PARTIAL_SIG
-    {0x03, 4},                                  // PSBT_IN_SIGHASH_TYPE
-    {0x04, 0},                                  // PSBT_IN_REDEEM_SCRIPT
-    {0x05, 0},                                  // PSBT_IN_WITNESS_SCRIPT
-    {0x06, 8, KeyData::PUBKEY},                 // PSBT_IN_BIP32_DERIVATION
-    {0x07, 0},                                  // PSBT_IN_FINAL_SCRIPTSIG
-    {0x08, 0},                                  // PSBT_IN_FINAL_SCRIPTWITNESS
+    {0x01, 0, KeyData::NONE, ValueKind::TXOUT},    // PSBT_IN_WITNESS_UTXO
+    {0x02, 72, KeyData::PUBKEY},                   // PSBT_IN_PARTIAL_SIG
+    {0x03, 4, KeyData::NONE, ValueKind::SIGHASH4}, // PSBT_IN_SIGHASH_TYPE
+    {0x04, 0},                                     // PSBT_IN_REDEEM_SCRIPT
+    {0x05, 0},                                     // PSBT_IN_WITNESS_SCRIPT
+    {0x06, 8, KeyData::PUBKEY},                    // PSBT_IN_BIP32_DERIVATION
+    {0x07, 0},                                     // PSBT_IN_FINAL_SCRIPTSIG
+    {0x08, 0}, // PSBT_IN_FINAL_SCRIPTWITNESS
 };
 
 constexpr KnownKey OUTPUT_KEYS[] = {
@@ -363,9 +364,10 @@ constexpr KnownKey GLOBAL_KEYS[] = {
 };
 
 constexpr KnownKey INPUT_KEYS[] = {
-    {0x0e, 32}, // PSBT_IN_PREVIOUS_TXID
-    {0x0f, 4},  // PSBT_IN_OUTPUT_INDEX
-    {0x10, 4},  // PSBT_IN_SEQUENCE
+    {0x03, 4, KeyData::NONE, ValueKind::SIGHASH4}, // PSBT_IN_SIGHASH_TYPE
+    {0x0e, 32},                                    // PSBT_IN_PREVIOUS_TXID
+    {0x0f, 4},                                     // PSBT_IN_OUTPUT_INDEX
+    {0x10, 4},                                     // PSBT_IN_SEQUENCE
     {0x11, 4, KeyData::NONE,
      ValueKind::LOCKTIME4}, // PSBT_IN_REQUIRED_TIME_LOCKTIME
     {0x12, 4, KeyData::NONE,
@@ -425,6 +427,12 @@ Record make_known_record(const KnownKey &k) {
         pick_boundary(spec_lock::boundaries::LOCKTIMES,
                       std::size(spec_lock::boundaries::LOCKTIMES)));
     push_le32(rec.value, lt);
+  } else if (k.value_kind == ValueKind::SIGHASH4 && rand() % 2 == 0) {
+    // Sighash.lean: sighashBase byte = byte % 32. Vary the flag bits
+    // independently; the other branch still generates arbitrary uint32s.
+    constexpr uint8_t BASES[] = {0, 1, 2, 3, 4, 31};
+    const uint8_t base = BASES[rand() % std::size(BASES)];
+    push_le32(rec.value, base | ((rand() % 8) << 5));
   } else {
     rec.value = random_bytes(len);
   }
