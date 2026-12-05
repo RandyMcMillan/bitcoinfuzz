@@ -51,7 +51,7 @@ check-format:
 	clang-format -Werror --fail-on-incomplete-format -n mutators/*.h mutators/*.cpp tests/*.cpp
 
 clean:
-	rm -rf *.o **/*.o module.a tmp_obj/ *_combined.o test_onion test_bolt12_invoice test_shachain
+	rm -rf *.o **/*.o module.a tmp_obj/ *_combined.o test_onion test_spec_lock test_psbt_spec_lock test_bolt12_invoice test_shachain
 	cd ../external/secp256k1 && $(MAKE) clean || true
 
 # Test for onion custom mutator
@@ -97,6 +97,22 @@ test_onion: $(SECP256K1_LIB) $(CRYPTO_OBJS) tests/test_onion_main.cpp libcln.a
 		libcln.a \
 		-lsodium
 
+# Tests for the SpecLock consensus-invariant mutator. Header-only, no external
+# dependencies: only the invariant header and an LLVMFuzzerMutate stub.
+test_spec_lock: tests/test_spec_lock_main.cpp
+	$(CXX) -Wall -Wextra -std=c++20 -fsanitize=address,undefined \
+		-I . -I ../../include -I ./utils -I ../ \
+		-o test_spec_lock \
+		tests/test_spec_lock_main.cpp
+
+# Tests that the SpecLock boundary tables reach PSBT field values (amounts and
+# locktimes) through the psbt custom mutator.
+test_psbt_spec_lock: tests/test_psbt_spec_lock_main.cpp
+	$(CXX) -Wall -Wextra -std=c++20 -fsanitize=address,undefined \
+		-I . -I ../../include -I ./utils -I ../ \
+		-o test_psbt_spec_lock \
+		tests/test_psbt_spec_lock_main.cpp
+
 # fuzzer-no-link because the fuzz build compiles secp256k1 with sancov.
 test_bolt12_invoice: $(SECP256K1_LIB) utils/bech32.o tests/test_bolt12_invoice_main.cpp mutators/bolt12_invoice.h
 	$(CXX) -Wall -Wextra -std=c++20 -fsanitize=address,fuzzer-no-link \
@@ -114,8 +130,10 @@ test_shachain: $(SHA256_OBJS) tests/test_shachain_main.cpp mutators/shachain.h
 		tests/test_shachain_main.cpp \
 		$(SHA256_OBJS)
 
-test: test_onion test_bolt12_invoice test_shachain
+test: test_onion test_spec_lock test_psbt_spec_lock test_bolt12_invoice test_shachain
 	./test_onion
+	./test_spec_lock
+	./test_psbt_spec_lock
 	./test_bolt12_invoice
 	./test_shachain
 
