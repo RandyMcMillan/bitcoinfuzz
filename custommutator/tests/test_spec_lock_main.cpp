@@ -7,18 +7,25 @@
 // Part 2: mutator branch coverage — run the mutator over its seed space and
 //         require that every arm of every invariant is exercised.
 
+#include <algorithm>
+#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <set>
 #include <span>
+#include <vector>
 
 #include "../invariants/spec_lock.h"
 #include "../mutators/spec_lock.h"
 
-// Stub for the default mutator: pseudo-random tail bytes.
+// A recognizable edit for nonempty corpus inputs; pseudo-random bytes
+// otherwise.
 extern "C" size_t LLVMFuzzerMutate(uint8_t *Data, size_t Size, size_t MaxSize) {
-  (void)Size;
+  if (Size > 0 && MaxSize >= Size) {
+    Data[0] ^= 0x80;
+    return Size;
+  }
   static uint64_t state = 0x9e3779b97f4a7c15ULL;
   size_t n = MaxSize < 8 ? MaxSize : 8;
   for (size_t i = 0; i < n; ++i) {
@@ -121,6 +128,13 @@ static void test_clamp() {
   CHECK(clampTime(25, 100) == 25, "clamp at low bound");
   CHECK(clampTime(400, 100) == 400, "clamp at high bound");
   CHECK(clampTime(401, 100) == 400, "clamp high arm");
+  constexpr uint64_t LAST = UINT64_MAX / 4;
+  CHECK(clampTime(UINT64_MAX, LAST) == 4 * LAST, "last finite upper bound");
+  CHECK(clampTime(UINT64_MAX, LAST + 1) == UINT64_MAX,
+        "upper bound beyond uint64 does not clip raw");
+  CHECK(clampTime(1, UINT64_MAX) == LAST, "large lower bound still clips");
+  CHECK(difficulty_factor_of_four(UINT64_MAX, LAST + 1),
+        "factor-of-four theorem at first unrepresentable upper bound");
   for (auto [raw, expected] : B::CLAMP_PAIRS)
     CHECK(difficulty_factor_of_four(raw, expected), "factor-of-four theorem");
 }
@@ -246,7 +260,7 @@ static void test_mutator_coverage() {
 static void test_epoch_heights() {
   uint8_t buf[256];
   std::set<uint64_t> subsidies, supplies;
-  for (unsigned seed = 0; seed < 4096; ++seed) {
+  for (unsigned seed = 0; seed < 8192; ++seed) {
     size_t n = LLVMFuzzerCustomMutator(buf, 0, sizeof(buf), seed);
     size_t off = 0;
     uint8_t tag;
@@ -259,6 +273,14 @@ static void test_epoch_heights() {
   for (uint64_t h : B::HEIGHTS)
     CHECK(subsidies.contains(h) && supplies.contains(h),
           "original height boundary reachable for both tags");
+  auto interior = [](uint64_t h) {
+    auto offset = h % H;
+    return h < EPOCH_CLAMP_PAST && offset > 1 && offset < H - 1 &&
+           offset != H / 2;
+  };
+  CHECK(std::ranges::any_of(subsidies, interior) &&
+            std::ranges::any_of(supplies, interior),
+        "non-boundary heights inside subsidy epochs");
   for (uint64_t k = 0; k < 64; ++k) {
     for (uint64_t i : {uint64_t{0}, H / 2, H - 1}) {
       uint64_t h = k * H + i;
@@ -272,6 +294,50 @@ static void test_epoch_heights() {
   }
 }
 
+static void test_input_space() {
+  // A raw mutation must edit this input, not an empty suffix after a new tag.
+  constexpr std::array<uint8_t, 3> PARENT{0x9a, 0xbe, 0xef};
+  std::set<uint8_t> output_counts;
+  bool edited_parent = false, off_table_amount = false, small_locktime = false;
+  for (size_t capacity : {5, 66, 67}) {
+    std::vector<uint8_t> buf(capacity);
+    for (unsigned seed = 0; seed < 2048; ++seed) {
+      std::ranges::copy(PARENT, buf.begin());
+      size_t n =
+          LLVMFuzzerCustomMutator(buf.data(), PARENT.size(), capacity, seed);
+      CHECK(n <= capacity, "mutator respected output budget");
+      if (n > capacity || n == 0)
+        continue;
+      std::span<const uint8_t> b(buf.data(), n);
+      size_t off = 1;
+      if (capacity == 67 && n == 3 && b[0] == (PARENT[0] ^ 0x80) &&
+          b[1] == PARENT[1] && b[2] == PARENT[2])
+        edited_parent = true;
+      if (capacity == 5 && n == 5 && b[0] == W::LOCKTIME) {
+        uint32_t lt;
+        small_locktime |= W::get_u32(b, off, lt) && lt == LOCKTIME_THRESHOLD;
+      }
+      if (b[0] != W::TX_CHECK || n < 3 || n < size_t{3} + 8 * b[2])
+        continue;
+      output_counts.insert(b[2]);
+      off = 3;
+      b = b.first(off + 8 * b[2]);
+      uint64_t v;
+      while (W::get_u64(b, off, v))
+        off_table_amount |= v > 1 && v < MMAX - 1;
+    }
+  }
+  CHECK(edited_parent, "whole corpus input reaches default mutation");
+  CHECK(small_locktime, "structured locktime fits a five-byte budget");
+  for (unsigned i = 0; i <= 8; ++i)
+    CHECK(output_counts.contains(i),
+          "complete TX_CHECK for each output count 0..8");
+  CHECK(off_table_amount, "TX_CHECK includes non-boundary amounts");
+  std::printf("=== SpecLock input coverage ===\n"
+              "Complete transaction output counts: %zu/9; corpus edits: %s\n",
+              output_counts.size(), edited_parent ? "yes" : "no");
+}
+
 int main() {
   test_check_transaction();
   test_locktime();
@@ -280,6 +346,7 @@ int main() {
   test_clamp();
   test_mutator_coverage();
   test_epoch_heights();
+  test_input_space();
   if (failures == 0) {
     std::printf("test_spec_lock: all checks passed\n");
     return 0;

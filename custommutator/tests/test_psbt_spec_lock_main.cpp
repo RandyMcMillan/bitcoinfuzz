@@ -53,16 +53,18 @@ static void test_sighash_types() {
   for (const KnownKey &k : INPUT_KEYS) {
     if (k.type != 0x03)
       continue;
-    for (int i = 0; i < 4096; ++i) {
+    for (int i = 0; i < 32768; ++i) {
       Record rec = make_known_record(k);
       if (rec.key == std::vector<uint8_t>{0x03} && rec.value.size() == 4)
         seen.insert(le32(rec.value));
     }
   }
-  for (uint32_t flags = 0; flags <= 0xe0; flags += 0x20) {
-    for (uint32_t base : {0, 1, 2, 3, 4, 31})
-      CHECK(seen.contains(flags | base), "sighash base reachable with flags");
-  }
+  const auto byte_count =
+      std::distance(seen.begin(), seen.upper_bound(UINT8_MAX));
+  std::printf("=== PSBT sighash input coverage ===\n"
+              "Distinct zero-extended sighash bytes: %td/256\n",
+              byte_count);
+  CHECK(byte_count == 256, "all 32 bases under all eight flag combinations");
   CHECK(seen.upper_bound(UINT8_MAX) != seen.end(),
         "PSBT sighash field retains arbitrary upper bytes");
 }

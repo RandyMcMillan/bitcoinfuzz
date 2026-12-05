@@ -169,8 +169,8 @@ CXXFLAGS="-DBITCOIN_CORE -DRUST_BITCOIN" ./scripts/auto_build.py
 The custom mutators use two properties from the Orange Paper's Lean model
 as input generators, not as parser acceptance rules:
 
-- `spec_lock` uses [`subsidy_in_epoch`](https://github.com/RandyMcMillan/orange-paper-proofs/blob/e97e9f4f5be0f6145d5638556ecb43f69b556329/lean/SpecLock/Supply.lean) to sample the first, middle and last height of each epoch from 0 through 63 for subsidy and supply, alongside the existing boundary heights. No module currently implements `spec_lock`, so these cases exercise the C++ reference, not a differential comparison.
-- `psbt_v0_parse` and `psbt_v2_parse` use [`sighashBase_low_bits`](https://github.com/RandyMcMillan/orange-paper-proofs/blob/e97e9f4f5be0f6145d5638556ecb43f69b556329/lean/SpecLock/Sighash.lean) to generate `PSBT_IN_SIGHASH_TYPE` values with the same low five bits and different flags. They also generate unrestricted four-byte values.
+- `spec_lock` mixes proof boundaries with varied operands and raw mutations of the corpus input. For [`subsidy_in_epoch`](https://github.com/RandyMcMillan/orange-paper-proofs/blob/e97e9f4f5be0f6145d5638556ecb43f69b556329/lean/SpecLock/Supply.lean), it samples the first, middle and last block of epochs 0–63, other blocks inside those epochs, and full-width heights. It generates complete transactions with 0–8 outputs; raw mutations can also produce unknown tags and truncated records. No module currently implements `spec_lock`, so these cases exercise the C++ reference, not a differential comparison.
+- `psbt_v0_parse` and `psbt_v2_parse` use [`sighashBase_low_bits`](https://github.com/RandyMcMillan/orange-paper-proofs/blob/e97e9f4f5be0f6145d5638556ecb43f69b556329/lean/SpecLock/Sighash.lean) to generate all 32 sighash bases with all eight flag combinations. They favor boundary and common bases without limiting `PSBT_IN_SIGHASH_TYPE` to one byte: arbitrary four-byte values remain in the mix.
 
 ### Option 5 - AFL++ in Docker
 

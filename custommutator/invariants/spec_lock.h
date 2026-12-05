@@ -54,7 +54,8 @@ inline uint64_t getBlockSubsidy(uint64_t h) {
 // @[spec_lock "PROTOCOL.md#def:ClampTime"]
 inline uint64_t clampTime(uint64_t raw, uint64_t expected) {
   uint64_t lo = expected / 4;
-  uint64_t hi = expected * 4;
+  // Lean multiplies Nat without overflow. A larger upper bound cannot clip raw.
+  uint64_t hi = expected > UINT64_MAX / 4 ? UINT64_MAX : expected * 4;
   uint64_t clamped = raw < hi ? raw : hi;
   return clamped < lo ? lo : clamped;
 }
@@ -132,7 +133,7 @@ inline bool subsidy_antitone(uint64_t h1, uint64_t h2) {
 // @[spec_lock "PROTOCOL.md#Theorem:7.1"] (difficulty factor-of-four clamp)
 inline bool difficulty_factor_of_four(uint64_t raw, uint64_t expected) {
   uint64_t c = clampTime(raw, expected);
-  return expected / 4 <= c && c <= expected * 4;
+  return expected / 4 <= c && (expected > UINT64_MAX / 4 || c <= expected * 4);
 }
 
 // --- Boundary tables (the case splits the Lean proofs perform) ---------------

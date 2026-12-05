@@ -431,7 +431,8 @@ Record make_known_record(const KnownKey &k) {
     // Sighash.lean: sighashBase byte = byte % 32. Vary the flag bits
     // independently; the other branch still generates arbitrary uint32s.
     constexpr uint8_t BASES[] = {0, 1, 2, 3, 4, 31};
-    const uint8_t base = BASES[rand() % std::size(BASES)];
+    const uint8_t base =
+        rand() % 2 == 0 ? BASES[rand() % std::size(BASES)] : rand() % 32;
     push_le32(rec.value, base | ((rand() % 8) << 5));
   } else {
     rec.value = random_bytes(len);

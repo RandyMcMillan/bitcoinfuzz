@@ -2,9 +2,8 @@
 #define BITCOINFUZZ_CUSTOMMUTATOR_SPEC_LOCK_H
 
 // Structured mutator for the SpecLock consensus invariants proved in
-// blvm-spec/lean/SpecLock/*.lean. Instead of blind byte flips, every field is
-// seeded from the boundary tables the Lean proofs case-split on, so the fuzzer
-// systematically visits each arm of each proved definition.
+// blvm-spec/lean/SpecLock/*.lean. Mix proof boundaries, varied operands and
+// mutations of the original corpus input (including its tag).
 //
 // Buffer layout (all integers little-endian):
 //   tag 0x01 TX_CHECK : u8 inputCount, u8 outputCount, outputCount * u64 value
@@ -12,24 +11,26 @@
 //   tag 0x03 SUBSIDY  : u64 height
 //   tag 0x04 SUPPLY   : u64 height
 //   tag 0x05 CLAMP    : u64 raw, u64 expected
-// Unknown tags fall back to plain LLVMFuzzerMutate.
 
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <iterator>
-#include <span>
+#include <random>
 
 #include "../invariants/spec_lock.h"
 
-static constexpr size_t SPEC_LOCK_MAX_PAYLOAD =
-    1 + 1 + 8 * 8; // TX_CHECK with 8 outputs is the largest layout
+static constexpr size_t SPEC_LOCK_MAX_OUTPUTS = 8;
+static constexpr size_t SPEC_LOCK_MAX_PAYLOAD = 3 + 8 * SPEC_LOCK_MAX_OUTPUTS;
 
 extern "C" size_t LLVMFuzzerMutate(uint8_t *Data, size_t Size, size_t MaxSize);
 
 extern "C" size_t LLVMFuzzerCustomMutator(uint8_t *fuzz_data, size_t size,
                                           size_t max_size, unsigned int seed) {
-  if (max_size < SPEC_LOCK_MAX_PAYLOAD) {
+  if (max_size == 0)
+    return 0;
+  const unsigned family = seed % 6;
+  if (family == 5) {
     return LLVMFuzzerMutate(fuzz_data, size, max_size);
   }
 
@@ -39,51 +40,54 @@ extern "C" size_t LLVMFuzzerCustomMutator(uint8_t *fuzz_data, size_t size,
   uint8_t buf[SPEC_LOCK_MAX_PAYLOAD];
   uint8_t *p = buf;
 
-  // Pick the invariant family; the seed deterministically walks the table.
-  W::Tag tag = static_cast<W::Tag>(seed % 5 + 1);
+  // Consume independent seed digits so every family walks its entire table.
+  const bool varied = (seed / 6) % 2 != 0;
+  const unsigned index = seed / 12;
+  std::mt19937_64 rng(seed);
+  const auto tag = static_cast<W::Tag>(family + 1);
+  W::put_u8(p, tag);
   switch (tag) {
   case W::TX_CHECK: {
-    W::put_u8(p, W::TX_CHECK);
-    W::put_u8(p, static_cast<uint8_t>(seed % 3)); // inputCount: 0,1,2
-    uint8_t out_count = static_cast<uint8_t>((seed / 3) % 3); // 0,1,2
+    W::put_u8(p, static_cast<uint8_t>(varied ? rng() : index % 3));
+    uint8_t out_count =
+        varied ? rng() % (SPEC_LOCK_MAX_OUTPUTS + 1) : (index / 3) % 3;
     W::put_u8(p, out_count);
     for (uint8_t i = 0; i < out_count; ++i) {
       uint64_t v =
-          B::OUTPUT_VALUES[(seed / 9 + i) % (sizeof(B::OUTPUT_VALUES) /
-                                             sizeof(B::OUTPUT_VALUES[0]))];
+          B::OUTPUT_VALUES[(index / 9 + i) % std::size(B::OUTPUT_VALUES)];
+      if (varied)
+        v = rng() % 4 == 0 ? rng() : rng() % (spec_lock::MMAX + 1);
       W::put_u64(p, v);
     }
     break;
   }
   case W::LOCKTIME: {
-    W::put_u8(p, W::LOCKTIME);
-    uint32_t lt = static_cast<uint32_t>(
-        B::LOCKTIMES[seed % (sizeof(B::LOCKTIMES) / sizeof(B::LOCKTIMES[0]))]);
-    W::put_u32(p, lt);
+    W::put_u32(
+        p, static_cast<uint32_t>(
+               varied ? rng() : B::LOCKTIMES[index % std::size(B::LOCKTIMES)]));
     break;
   }
   case W::SUBSIDY:
   case W::SUPPLY: {
-    // Use the quotient: the tag has already consumed seed % 5.
-    const unsigned choice = seed / 5;
-    const unsigned index = choice / 2;
-    W::put_u8(p, tag);
-    if (choice % 2 == 0) {
-      W::put_u64(p, B::HEIGHTS[index % std::size(B::HEIGHTS)]);
+    if (varied) {
+      // Uniform uint64 heights almost always land in the constant subsidy tail.
+      W::put_u64(p,
+                 index % 2 == 0 ? rng() % spec_lock::EPOCH_CLAMP_PAST : rng());
+    } else if (index % 2 == 0) {
+      W::put_u64(p, B::HEIGHTS[(index / 2) % std::size(B::HEIGHTS)]);
     } else {
       // Supply.lean: subsidy_in_epoch covers k * H + i for k < 64, i < H.
       constexpr uint64_t OFFSETS[] = {0, spec_lock::H / 2, spec_lock::H - 1};
-      W::put_u64(p, (index % 64) * spec_lock::H +
-                        OFFSETS[(index / 64) % std::size(OFFSETS)]);
+      const unsigned epoch_case = index / 2;
+      W::put_u64(p, (epoch_case % 64) * spec_lock::H +
+                        OFFSETS[(epoch_case / 64) % std::size(OFFSETS)]);
     }
     break;
   }
   case W::CLAMP: {
-    W::put_u8(p, W::CLAMP);
-    auto pair = B::CLAMP_PAIRS[seed % (sizeof(B::CLAMP_PAIRS) /
-                                       sizeof(B::CLAMP_PAIRS[0]))];
-    W::put_u64(p, pair.first);
-    W::put_u64(p, pair.second);
+    auto pair = B::CLAMP_PAIRS[index % std::size(B::CLAMP_PAIRS)];
+    W::put_u64(p, varied ? rng() : pair.first);
+    W::put_u64(p, varied ? rng() : pair.second);
     break;
   }
   default:
@@ -91,14 +95,9 @@ extern "C" size_t LLVMFuzzerCustomMutator(uint8_t *fuzz_data, size_t size,
   }
 
   size_t payload_len = static_cast<size_t>(p - buf);
+  if (payload_len > max_size)
+    return LLVMFuzzerMutate(fuzz_data, size, max_size);
   memcpy(fuzz_data, buf, payload_len);
-  // Any remaining budget is left to the default mutator so unstructured
-  // exploration continues around the structured seed.
-  if (payload_len < max_size) {
-    size_t extra =
-        LLVMFuzzerMutate(fuzz_data + payload_len, 0, max_size - payload_len);
-    return payload_len + extra;
-  }
   return payload_len;
 }
 
